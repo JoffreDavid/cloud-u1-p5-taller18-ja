@@ -1,0 +1,15 @@
+Contenido del .gitignore:
+# Excluir binarios y módulos de Terraform (archivos pesados)
+.terraform/
+
+# Excluir archivos de estado local (información sensible)
+*.tfstate
+*.tfstate.*
+*.tfstate.backup
+
+# Excluir variables con secretos o credenciales
+*.tfvars
+*.tfvars.json
+
+# Archivos de registros (logs)
+*.log
