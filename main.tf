@@ -4,16 +4,16 @@ provider "aws" {
 
 #Crear el sg de Ec2
 resource "aws_security_group" "mi-sg-ec2" {
-    name       = "mi-sg-terraform-ec2"                      #nombre del security group
+    name       = "mi-security-g-terraform-ec2"                      #nombre del security group
     description = "SG para mi instancia ec2 desde terraform"#descripcion del security group
-    vpc_id     = "vpc-0e8eef941e0d368ae"                      #ID del VPC donde se creará el security group
+    vpc_id     = "vpc-0f159688cebf48cdc"                      #ID del VPC donde se creará el security group
 }
 
 #Crear el sg de ELB
-resource "aws_security_group" "mi-sg-elb-2" {
-  name        = "mi-security-group-terraform-elb"                   
+resource "aws_security_group" "mi-sg-elb" {
+  name        = "mi-sg-terraform-elb"                   
   description = "Security group para mi load balancer de Terraform" 
-  vpc_id      = "vpc-0e8eef941e0d368ae"                             
+  vpc_id      = "vpc-0f159688cebf48cdc"                             
 }
 
 //Regla de entrada SG EC2
@@ -21,7 +21,7 @@ resource "aws_security_group" "mi-sg-elb-2" {
 //regla de entrada HTTP
 resource "aws_vpc_security_group_ingress_rule" "ingress-http-rule" {
     security_group_id = aws_security_group.mi-sg-ec2.id
-    referenced_security_group_id = aws_security_group.mi-sg-elb-2.id
+    referenced_security_group_id = aws_security_group.mi-sg-elb.id
     ip_protocol        = "tcp"
     from_port         = 80
     to_port           = 80
@@ -39,7 +39,7 @@ resource "aws_vpc_security_group_egress_rule" "egress-all-rule" {
 //Reglas de entrada SG ELB
 //Regla de entrada HTTP
 resource "aws_vpc_security_group_ingress_rule" "ingress-http-rule-elb" {
-    security_group_id = aws_security_group.mi-sg-elb-2.id
+    security_group_id = aws_security_group.mi-sg-elb.id
     ip_protocol        = "tcp"
     from_port         = 80
     to_port           = 80
@@ -50,7 +50,7 @@ resource "aws_vpc_security_group_ingress_rule" "ingress-http-rule-elb" {
 
 //Regla de salida HTTP hacia las instancias EC2
 resource "aws_vpc_security_group_egress_rule" "egress-http-rule-elb" {
-    security_group_id = aws_security_group.mi-sg-elb-2.id
+    security_group_id = aws_security_group.mi-sg-elb.id
     referenced_security_group_id = aws_security_group.mi-sg-ec2.id
     ip_protocol        = "tcp"
     from_port         = 80
@@ -62,36 +62,36 @@ resource "aws_instance" "mi-instancia-ec2" {
     count = 3
     ami = "ami-03131b864b200af53"
     instance_type = "t2.micro"
-    key_name = "mi-clave"
+    key_name = "mi-par-llaves-ja"
     vpc_security_group_ids = [aws_security_group.mi-sg-ec2.id]
     user_data = <<-EOF
-                dnf update -y
-                dnf install -y httpd
-                systemctl enable --now httpd
-                
-                # Declarar las variables
-                IP=$(hostname -I)
-                USUARIO=$(whoami)
-                HOSTNAME=$(hostname)
-                FECHA=$(date)
-                
-                # Pagina HTML (quitamos las comillas simples de EOF)
-                cat > /var/www/html/index.html <<EOF
-                <!DOCTYPE html>
-                <html lang="es">
-                <head>
-                <meta charset="UTF-8">
-                <title>Mi primera instancia EC2</title>
-                </head>
-                <body>
-                <h1>Bienvenidos a AWS</h1>
-                <h1>IP: $IP</h1>
-                <h1>Usuario: $USUARIO</h1>
-                <h1>Hostname: $HOSTNAME</h1>
-                <h1>Fecha: $FECHA</h1>
-                </body>
-                </html>
-            EOF
+    #!/bin/bash
+    dnf update -y
+    dnf install -y httpd
+    systemctl enable --now httpd
+
+    IP=$(hostname -I)
+    USUARIO=$(whoami)
+    HOSTNAME=$(hostname)
+    FECHA=$(date)
+
+    cat > /var/www/html/index.html <<HTML
+    <!DOCTYPE html>
+    <html lang="es">
+    <head>
+    <meta charset="UTF-8">
+    <title>Mi primera instancia EC2</title>
+    </head>
+    <body>
+    <h1>Bienvenidos a AWS</h1>
+    <h1>IP: $IP</h1>
+    <h1>Usuario: $USUARIO</h1>
+    <h1>Hostname: $HOSTNAME</h1>
+    <h1>Fecha: $FECHA</h1>
+    </body>
+    </html>
+    HTML
+  EOF
     tags = {
         Name = "Mi-instancia-EC2-${count.index + 1}"
      }
@@ -103,8 +103,8 @@ resource "aws_lb" "mi-alb" {
   internal           = false  //cuando pongo false es un balanceador publico, true es un balanceador interno o privado
   load_balancer_type = "application"
   ip_address_type   = "ipv4"
-  security_groups    = [aws_security_group.mi-sg-elb-2.id] //sg asociado a mi load balancer
-  subnets            = ["subnet-029c79591a134f916","subnet-0bf3662f807618907","subnet-052ac8cf87f05e537","subnet-094d5b2a02a0dd879","subnet-04749929d6fe4a69f","subnet-024890260fa4bba1d"] 
+  security_groups    = [aws_security_group.mi-sg-elb.id] //sg asociado a mi load balancer
+  subnets            = ["subnet-026e92d1b1520b7b8","subnet-00cee752db41b56f1","subnet-0b6f72d89f2aa2de3","subnet-07629ab1510d9a82f","subnet-0ad1e13db8cd3fafe","subnet-0f62ff3fe2526c2ca"] 
   tags = {
     Name = "mi-alb-terraform"
   }
@@ -118,7 +118,7 @@ resource "aws_lb_target_group" "mi-target-group" {
   protocol_version = "HTTP1"
   target_type = "instance" //tipo de target, puede ser ip o instance
   //vpc donde se encutran las instancias ec2
-  vpc_id   = "vpc-0e8eef941e0d368ae"
+  vpc_id   = "vpc-0f159688cebf48cdc"
   load_balancing_algorithm_type = "round_robin"
   //health check
     health_check {
